@@ -1,0 +1,31 @@
+name: Zip APK
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/zip-apk.yml'
+permissions:
+  contents: write
+jobs:
+  zip:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download zip and publish APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eux
+          gh release download apk-latest --repo "$GITHUB_REPOSITORY" --pattern universal-downloader.apk --output universal-downloader.apk
+          ls -l universal-downloader.apk
+          stat -c 'APK bytes: %s' universal-downloader.apk
+          sha256sum universal-downloader.apk
+          zip -9 universal-downloader.zip universal-downloader.apk
+          ls -l universal-downloader.zip
+          stat -c 'ZIP bytes: %s' universal-downloader.zip
+          unzip -l universal-downloader.zip
+          if gh release view apk-zip --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload apk-zip universal-downloader.zip --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create apk-zip universal-downloader.zip --repo "$GITHUB_REPOSITORY" --title "Universal Downloader APK (ZIP)" --notes "ZIP-compressed copy of universal-downloader.apk from release apk-latest. Extract to get the identical APK."
+          fi
+          gh release view apk-zip --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | "\(.name) \(.size) \(.updatedAt) \(.url)"'

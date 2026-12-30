@@ -6,6 +6,9 @@ on:
       - '.github/workflows/zip-apk.yml'
 permissions:
   contents: write
+concurrency:
+  group: zip-apk
+  cancel-in-progress: false
 jobs:
   zip:
     runs-on: ubuntu-latest
@@ -28,4 +31,5 @@ jobs:
           else
             gh release create apk-zip universal-downloader.zip --repo "$GITHUB_REPOSITORY" --title "Universal Downloader APK (ZIP)" --notes "ZIP-compressed copy of universal-downloader.apk from release apk-latest. Extract to get the identical APK."
           fi
-          gh release view apk-zip --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | "\(.name) \(.size) \(.updatedAt) \(.url)"'
+          gh release edit apk-zip --repo "$GITHUB_REPOSITORY" --draft=false
+          gh release view apk-zip --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,assets --jq '"tag=\(.tagName) draft=\(.isDraft)", (.assets[] | "\(.name) \(.size) \(.updatedAt) \(.url)")'

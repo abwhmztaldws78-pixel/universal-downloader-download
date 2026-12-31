@@ -13,15 +13,19 @@ jobs:
   zip:
     runs-on: ubuntu-latest
     steps:
-      - name: Download zip and publish APK
+      - name: Download verify zip and publish APK
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -eux
-          gh release download apk-latest --repo "$GITHUB_REPOSITORY" --pattern universal-downloader.apk --output universal-downloader.apk
+          gh release download apk-latest --repo "$GITHUB_REPOSITORY" --pattern universal-downloader.apk --output universal-downloader.apk --clobber
           ls -l universal-downloader.apk
           stat -c 'APK bytes: %s' universal-downloader.apk
           sha256sum universal-downloader.apk
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+          echo "build-tools: $BT"
+          "$BT/aapt2" dump badging universal-downloader.apk | head -5
+          "$BT/apksigner" verify --verbose --print-certs universal-downloader.apk
           zip -9 universal-downloader.zip universal-downloader.apk
           ls -l universal-downloader.zip
           stat -c 'ZIP bytes: %s' universal-downloader.zip
@@ -29,7 +33,7 @@ jobs:
           if gh release view apk-zip --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload apk-zip universal-downloader.zip --repo "$GITHUB_REPOSITORY" --clobber
           else
-            gh release create apk-zip universal-downloader.zip --repo "$GITHUB_REPOSITORY" --title "Universal Downloader APK (ZIP)" --notes "ZIP-compressed copy of universal-downloader.apk from release apk-latest. Extract to get the identical APK."
+            gh release create apk-zip universal-downloader.zip --repo "$GITHUB_REPOSITORY" --title "Universal Downloader ZIP" --notes "APK inside ZIP for easier download."
           fi
           gh release edit apk-zip --repo "$GITHUB_REPOSITORY" --draft=false
-          gh release view apk-zip --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,assets --jq '"tag=\(.tagName) draft=\(.isDraft)", (.assets[] | "\(.name) \(.size) \(.updatedAt) \(.url)")'
+          gh release view apk-zip --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,assets --jq '"tag=\(.tagName) draft=\(.isDraft) assets=\(.assets|map(.name+":"+(.size|tostring))|join(","))"'

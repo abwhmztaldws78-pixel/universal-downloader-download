@@ -1,0 +1,36 @@
+name: Receive APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [apk-transfer]
+permissions:
+  contents: write
+concurrency:
+  group: receive-apk
+  cancel-in-progress: false
+jobs:
+  receive:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: apk-transfer
+      - name: Reassemble verify and publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eux
+          ls -l
+          cat manifest.txt
+          cat part-* > universal-downloader.apk
+          sha256sum -c manifest.sha256
+          stat -c 'APK bytes: %s' universal-downloader.apk
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+          "$BT/aapt2" dump badging universal-downloader.apk | head -5
+          "$BT/apksigner" verify --verbose --print-certs universal-downloader.apk
+          zip -9 universal-downloader.zip universal-downloader.apk
+          stat -c 'ZIP bytes: %s' universal-downloader.zip
+          gh release upload apk-latest universal-downloader.apk --repo "$GITHUB_REPOSITORY" --clobber
+          gh release upload apk-zip universal-downloader.zip --repo "$GITHUB_REPOSITORY" --clobber
+          gh release view apk-latest --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | "\(.name) \(.size)"'
+          gh release view apk-zip --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | "\(.name) \(.size)"'
